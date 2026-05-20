@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Clients — AW Portal{% endblock %}
+{% block content %}
+<section class="page-header">
+  <h1>Clients</h1>
+  <p class="subtitle">Manage client profiles and generate quarterly SACS &amp; TCC reports.</p>
+</section>
+
+{% if clients %}
+<div class="client-grid">
+  {% for item in clients %}
+  <article class="client-card">
+    <h2>{{ item.client.display_name }}</h2>
+    <p class="meta">
+      {% if item.client.is_married %}
+        {{ item.client.client1_name }} &amp; {{ item.client.client2_name }}
+      {% else %}
+        {{ item.client.client1_name }}
+      {% endif %}
+    </p>
+    <p class="meta">Last report: {{ item.last_report or 'None yet' }}</p>
+    <div class="card-actions">
+      <a href="{{ url_for('clients.view_client', client_id=item.client.id) }}" class="btn btn-secondary">View</a>
+      <a href="{{ url_for('clients.new_report', client_id=item.client.id) }}" class="btn">Generate Report</a>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <p>No clients yet. Add your first client to get started.</p>
+  <a href="{{ url_for('clients.new_client') }}" class="btn">Add Client</a>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}{% if client %}Edit{% else %}New{% endif %} Client — AW Portal{% endblock %}
+{% block content %}
+<section class="page-header">
+  <h1>{% if client %}Edit Client{% else %}New Client{% endif %}</h1>
+</section>
+
+<form method="post" class="form-panel" id="client-form">
+  <section class="form-section">
+    <h2>Household</h2>
+    <div class="form-row">
+      <label for="display_name">Display Name *</label>
+      <input type="text" id="display_name" name="display_name" required
+             value="{{ client.display_name if client else '' }}">
+    </div>
+    <div class="form-row checkbox-row">
+      <label>
+        <input type="checkbox" name="is_married" value="yes" id="is_married"
+               {% if client and client.is_married %}checked{% endif %}>
+        Married (Client 1 &amp; Client 2)
+      </label>
+    </div>
+  </section>
+
+  <section class="form-section">
+    <h2>Client 1</h2>
+    <div class="form-grid">
+      <div class="form-row">
+        <label for="client1_name">Name *</label>
+        <input type="text" id="client1_name" name="client1_name" required
+               value="{{ client.client1_name if client else '' }}">
+      </div>
+      <div class="form-row">
+        <label for="client1_dob">Date of Birth *</label>
+        <input type="date" id="client1_dob" name="client1_dob" required
+               value="{{ client.client1_dob if client else '' }}">
+      </div>
+      <div class="form-row">
+        <label for="client1_ssn_last4">SSN Last 4 *</label>
+        <input type="text" id="client1_ssn_last4" name="client1_ssn_last4" maxlength="4" pattern="\d{4}" required
+               value="{{ client.client1_ssn_last4 if client else '' }}">
+      </div>
+    </div>
+  </section>
+
+  <section class="form-section" id="client2-section" style="{% if not client or not client.is_married %}display:none{% endif %}">
+    <h2>Client 2</h2>
+    <div class="form-grid">
+      <div class="form-row">
+        <label for="client2_name">Name</label>
+        <input type="text" id="client2_name" name="client2_name"
+               value="{{ client.client2_name if client else '' }}">
+      </div>
+      <div class="form-row">
+        <label for="client2_dob">Date of Birth</label>
+        <input type="date" id="client2_dob" name="client2_dob"
+               value="{{ client.client2_dob if client else '' }}">
+      </div>
+      <div class="form-row">
+        <label for="client2_ssn_last4">SSN Last 4</label>
+        <input type="text" id="client2_ssn_last4" name="client2_ssn_last4" maxlength="4" pattern="\d{4}"
+               value="{{ client.client2_ssn_last4 if client else '' }}">
+      </div>
+    </div>
+  </section>
+
+  <section class="form-section">
+    <h2>SACS Static Data</h2>
+    <div class="form-grid">
+      <div class="form-row">
+        <label for="monthly_inflow">Monthly Inflow (after tax) *</label>
+        <input type="number" id="monthly_inflow" name="monthly_inflow" step="0.01" min="0" required
+               value="{{ client.monthly_inflow if client else '' }}">
+      </div>
+      <div class="form-row">
+        <label for="monthly_outflow">Monthly Outflow (expense budget) *</label>
+        <input type="number" id="monthly_outflow" name="monthly_outflow" step="0.01" min="0" required
+               value="{{ client.monthly_outflow if client else '' }}">
+      </div>
+      <div class="form-row">
+        <label for="floor_amount">Floor Amount</label>
+        <input type="number" id="floor_amount" name="floor_amount" step="0.01" min="0"
+               value="{{ client.floor_amount if client else 1000 }}">
+      </div>
+    </div>
+    <div class="form-row">
+      <label>Insurance Deductibles (for Private Reserve target)</label>
+      <div id="deductibles-list">
+        {% if client and client.insurance_deductibles %}
+          {% for d in client.insurance_deductibles %}
+          <div class="deductible-row">
+            <input type="number" name="deductible[]" step="0.01" min="0" value="{{ d }}">
+            <button type="button" class="btn-remove" onclick="this.parentElement.remove()">×</button>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="deductible-row">
+            <input type="number" name="deductible[]" step="0.01" min="0" placeholder="Amount">
+            <button type="button" class="btn-remove" onclick="this.parentElement.remove()">×</button>
+          </div>
+        {% endif %}
+      </div>
+      <button type="button" class="btn btn-sm btn-secondary" id="add-deductible">+ Add Deductible</button>
+    </div>
+  </section>
+
+  <section class="form-section">
+    <h2>Trust</h2>
+    <div class="form-row">
+      <label for="trust_property_address">Property Address (for Zillow lookup)</label>
+      <input type="text" id="trust_property_address" name="trust_property_address"
+             value="{{ client.trust_property_address if client else '' }}">
+    </div>
+  </section>
+
+  <section class="form-section">
+    <h2>Account Structure</h2>
+    <p class="hint">Define accounts once. Balances are entered each quarter on the report form.</p>
+    <div id="accounts-container">
+      {% for a in accounts %}
+      <div class="account-row">
+        <select name="acct_owner[]">
+          <option value="client1" {% if a.owner=='client1' %}selected{% endif %}>Client 1</option>
+          <option value="client2" {% if a.owner=='client2' %}selected{% endif %}>Client 2</option>
+          <option value="joint" {% if a.owner=='joint' %}selected{% endif %}>Joint</option>
+        </select>
+        <select name="acct_category[]">
+          <option value="retirement" {% if a.category=='retirement' %}selected{% endif %}>Retirement</option>
+          <option value="non_retirement" {% if a.category=='non_retirement' %}selected{% endif %}>Non-Retirement</option>
+          <option value="liability" {% if a.category=='liability' %}selected{% endif %}>Liability</option>
+        </select>
+        <input type="text" name="acct_type[]" placeholder="Type (IRA, Roth IRA...)" value="{{ a.account_type }}">
+        <input type="text" name="acct_label[]" placeholder="Label" value="{{ a.label or '' }}">
+        <input type="text" name="acct_last_four[]" placeholder="Last 4" maxlength="4" value="{{ a.last_four or '' }}">
+        <input type="number" name="acct_interest_rate[]" step="0.001" placeholder="Rate %" value="{{ a.interest_rate or '' }}">
+        <button type="button" class="btn-remove" onclick="this.closest('.account-row').remove()">×</button>
+      </div>
+      {% endfor %}
+    </div>
+    <button type="button" class="btn btn-sm btn-secondary" id="add-account">+ Add Account</button>
+  </section>
+
+  <div class="form-actions">
+    <a href="{{ url_for('clients.index') }}" class="btn btn-secondary">Cancel</a>
+    <button type="submit" class="btn">Save Client</button>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/client-form.js') }}"></script>
+{% endblock %}

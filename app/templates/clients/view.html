@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}{{ client.display_name }} — AW Portal{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div class="header-row">
+    <div>
+      <h1>{{ client.display_name }}</h1>
+      <p class="subtitle">Client profile &amp; report history</p>
+    </div>
+    <div class="header-actions">
+      <a href="{{ url_for('clients.edit_client', client_id=client.id) }}" class="btn btn-secondary">Edit Profile</a>
+      <a href="{{ url_for('clients.new_report', client_id=client.id) }}" class="btn">Generate Report</a>
+    </div>
+  </div>
+</section>
+
+<div class="detail-grid">
+  <section class="panel">
+    <h2>Client Information</h2>
+    <dl class="info-list">
+      <dt>Client 1</dt>
+      <dd>{{ client.client1_name }} — DOB {{ client.client1_dob }} (age {{ client.client1_age }}) — SSN ••••{{ client.client1_ssn_last4 }}</dd>
+      {% if client.is_married %}
+      <dt>Client 2</dt>
+      <dd>{{ client.client2_name }} — DOB {{ client.client2_dob }} (age {{ client.client2_age }}) — SSN ••••{{ client.client2_ssn_last4 }}</dd>
+      {% endif %}
+      <dt>Monthly Inflow</dt>
+      <dd>${{ "{:,.0f}".format(client.monthly_inflow|float) }}</dd>
+      <dt>Monthly Outflow</dt>
+      <dd>${{ "{:,.0f}".format(client.monthly_outflow|float) }}</dd>
+      <dt>Trust Address</dt>
+      <dd>{{ client.trust_property_address or '—' }}</dd>
+    </dl>
+  </section>
+
+  <section class="panel">
+    <h2>Accounts ({{ client.accounts|length }})</h2>
+    {% if client.accounts %}
+    <table class="data-table">
+      <thead>
+        <tr><th>Owner</th><th>Category</th><th>Type</th><th>Label</th><th>Last 4</th></tr>
+      </thead>
+      <tbody>
+        {% for a in client.accounts|sort(attribute='sort_order') %}
+        <tr>
+          <td>{{ a.owner }}</td>
+          <td>{{ a.category }}</td>
+          <td>{{ a.account_type }}</td>
+          <td>{{ a.label or '—' }}</td>
+          <td>{{ a.last_four or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">No accounts configured.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="panel">
+  <h2>Report History</h2>
+  {% if reports %}
+  <table class="data-table">
+    <thead>
+      <tr><th>Period</th><th>Status</th><th>Completed</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+      {% for r in reports %}
+      <tr>
+        <td>Q{{ r.quarter }} {{ r.year }}</td>
+        <td><span class="badge badge-{{ r.status }}">{{ r.status }}</span></td>
+        <td>{{ r.completed_at.strftime('%Y-%m-%d') if r.completed_at else '—' }}</td>
+        <td class="actions-cell">
+          <a href="{{ url_for('reports.edit_report', report_id=r.id) }}">Open</a>
+          {% if r.status == 'complete' %}
+          <a href="{{ url_for('exports.download_sacs', report_id=r.id) }}">SACS PDF</a>
+          <a href="{{ url_for('exports.download_tcc', report_id=r.id) }}">TCC PDF</a>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No reports yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

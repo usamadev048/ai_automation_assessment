@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}Q{{ report.quarter }} {{ report.year }} — {{ client.display_name }}{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div class="header-row">
+    <div>
+      <h1>Q{{ report.quarter }} {{ report.year }} Report</h1>
+      <p class="subtitle">{{ client.display_name }} — <span class="badge badge-{{ report.status }}">{{ report.status }}</span></p>
+    </div>
+    <div class="header-actions">
+      <a href="{{ url_for('clients.view_client', client_id=client.id) }}" class="btn btn-secondary">Back</a>
+      {% if report.status == 'complete' %}
+      <a href="{{ url_for('exports.download_sacs', report_id=report.id) }}" class="btn">Download SACS</a>
+      <a href="{{ url_for('exports.download_tcc', report_id=report.id) }}" class="btn">Download TCC</a>
+      <form method="post" action="{{ url_for('reports.reopen_report', report_id=report.id) }}" style="display:inline">
+        <button type="submit" class="btn btn-secondary">Reopen</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<div class="report-layout" data-report-id="{{ report.id }}" data-readonly="{{ 'true' if readonly else 'false' }}">
+  <div class="report-main">
+    <section class="form-section" id="sacs-section">
+      <h2>SACS — Cash Flow</h2>
+      <div class="form-grid">
+        <div class="form-row">
+          <label for="monthly_inflow">Monthly Inflow</label>
+          <input type="number" class="balance-input" data-field="monthly_inflow" id="monthly_inflow"
+                 step="0.01" min="0" value="{{ report.monthly_inflow or client.monthly_inflow }}"
+                 {% if readonly %}readonly{% endif %}>
+        </div>
+        <div class="form-row">
+          <label for="monthly_outflow">Monthly Outflow</label>
+          <input type="number" class="balance-input" data-field="monthly_outflow" id="monthly_outflow"
+                 step="0.01" min="0" value="{{ report.monthly_outflow or client.monthly_outflow }}"
+                 {% if readonly %}readonly{% endif %}>
+        </div>
+        <div class="form-row">
+          <label for="private_reserve_balance">Private Reserve Balance *</label>
+          <div class="input-with-hint">
+            <input type="number" class="balance-input required-field" data-field-key="private_reserve_balance"
+                   id="private_reserve_balance" step="0.01" min="0"
+                   value="{{ balances.get('private_reserve_balance', '') }}"
+                   {% if readonly %}readonly{% endif %}>
+            {% if previous.get('private_reserve_balance') is not none %}
+            <span class="hint">Last: ${{ "{:,.0f}".format(previous.private_reserve_balance) }}
+              {% if not readonly %}<button type="button" class="use-last" data-target="private_reserve_balance" data-value="{{ previous.private_reserve_balance }}">Use last</button>{% endif %}
+            </span>
+            {% endif %}
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="schwab_investment_balance">Schwab / Investment Balance *</label>
+          <div class="input-with-hint">
+            <input type="number" class="balance-input required-field" data-field-key="schwab_investment_balance"
+                   id="schwab_investment_balance" step="0.01" min="0"
+                   value="{{ balances.get('schwab_investment_balance', '') }}"
+                   {% if readonly %}readonly{% endif %}>
+            {% if previous.get('schwab_investment_balance') is not none %}
+            <span class="hint">Last: ${{ "{:,.0f}".format(previous.schwab_investment_balance) }}
+              {% if not readonly %}<button type="button" class="use-last" data-target="schwab_investment_balance" data-value="{{ previous.schwab_investment_balance }}">Use last</button>{% endif %}
+            </span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="form-section" id="tcc-section">
+      <h2>TCC — Net Worth</h2>
+      <div class="form-row">
+        <label for="trust_zillow_value">Trust / Zillow Home Value *</label>
+        <div class="input-with-hint">
+          <input type="number" class="balance-input required-field" data-field-key="trust_zillow_value"
+                 id="trust_zillow_value" step="0.01" min="0"
+                 value="{{ balances.get('trust_zillow_value', '') }}"
+                 {% if readonly %}readonly{% endif %}>
+          {% if previous.get('trust_zillow_value') is not none %}
+          <span class="hint">Last: ${{ "{:,.0f}".format(previous.trust_zillow_value) }}
+            {% if not readonly %}<button type="button" class="use-last" data-target="trust_zillow_value" data-value="{{ previous.trust_zillow_value }}">Use last</button>{% endif %}
+          </span>
+          {% endif %}
+        </div>
+        {% if client.trust_property_address %}
+        <p class="hint">{{ client.trust_property_address }}</p>
+        {% endif %}
+      </div>
+
+      {% if accounts %}
+      <h3>Account Balances</h3>
+      <div class="account-balances">
+        {% for a in accounts %}
+        {% set key = 'account_' ~ a.id %}
+        <div class="form-row balance-row">
+          <label for="{{ key }}">
+            {{ a.label or a.account_type }}
+            <span class="acct-meta">({{ a.owner }} · {{ a.category }}{% if a.last_four %} · ••{{ a.last_four }}{% endif %})</span>
+          </label>
+          <div class="input-with-hint">
+            <input type="number" class="balance-input required-field" data-account-id="{{ a.id }}"
+                   id="{{ key }}" step="0.01" min="0"
+                   value="{{ balances.get(key, '') }}"
+                   {% if readonly %}readonly{% endif %}>
+            {% if previous.get(key) is not none %}
+            <span class="hint">Last: ${{ "{:,.0f}".format(previous[key]) }}
+              {% if not readonly %}<button type="button" class="use-last" data-target="{{ key }}" data-value="{{ previous[key] }}">Use last</button>{% endif %}
+            </span>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </section>
+
+    {% if not readonly %}
+    <form method="post" action="{{ url_for('reports.complete_report', report_id=report.id) }}" id="complete-form">
+      <div class="form-actions">
+        <button type="submit" class="btn" id="complete-btn">Complete Report</button>
+      </div>
+    </form>
+    {% endif %}
+  </div>
+
+  <aside class="totals-panel" id="totals-panel">
+    <h2>Live Totals</h2>
+    <div class="totals-group">
+      <h3>SACS</h3>
+      <dl>
+        <dt>Excess (Inflow − Outflow)</dt>
+        <dd id="total-excess">${{ "{:,.0f}".format(totals.sacs.excess) }}</dd>
+        <dt>Private Reserve Target</dt>
+        <dd id="total-target">${{ "{:,.0f}".format(totals.sacs.private_reserve_target) }}</dd>
+      </dl>
+    </div>
+    <div class="totals-group">
+      <h3>TCC</h3>
+      <dl>
+        <dt>Client 1 Retirement</dt>
+        <dd id="total-c1">${{ "{:,.0f}".format(totals.tcc.client1_retirement_total) }}</dd>
+        <dt>Client 2 Retirement</dt>
+        <dd id="total-c2">${{ "{:,.0f}".format(totals.tcc.client2_retirement_total) }}</dd>
+        <dt>Non-Retirement</dt>
+        <dd id="total-nonret">${{ "{:,.0f}".format(totals.tcc.non_retirement_total) }}</dd>
+        <dt>Trust</dt>
+        <dd id="total-trust">${{ "{:,.0f}".format(totals.tcc.trust_value) }}</dd>
+        <dt class="grand">Grand Total Net Worth</dt>
+        <dd class="grand" id="total-grand">${{ "{:,.0f}".format(totals.tcc.grand_total_net_worth) }}</dd>
+        <dt>Liabilities (separate)</dt>
+        <dd id="total-liab">${{ "{:,.0f}".format(totals.tcc.liabilities_total) }}</dd>
+      </dl>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/report-form.js') }}"></script>
+{% endblock %}
